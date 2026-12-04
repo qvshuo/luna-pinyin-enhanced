@@ -1,4 +1,3 @@
-#!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy", "tokenizers", "scikit-learn==1.7.2"]
@@ -7,12 +6,12 @@
 
 import argparse
 from collections import defaultdict
-import hashlib
+from contextlib import closing, contextmanager
 import itertools
 import math
+import os
 from pathlib import Path
 import re
-import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -20,11 +19,9 @@ import tempfile
 FROST = ("8105", "41448", "base")
 EXTENSIONS = ("zhwiki", "zhwiktionary", "buzzwords", "yuanshen")
 TABLES = tuple(f"{name}.dict.yaml" for name in (*FROST, *EXTENSIONS))
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+PUBLISHED_DICTS = Path(__file__).resolve().parents[1] / "cn_dicts"
+RESULT = Path("result")
+DICT_OUTPUT = RESULT / "cn_dicts"
 
 
 def rows(text):
@@ -115,6 +112,15 @@ def tokens(tokenizer, text):
     return tuple(tokenizer.encode(text, add_special_tokens=False).ids)
 
 
+@contextmanager
+def checked_logits(tokenizer, log):
+    with closing(Logits(Path(os.environ["RIME_LOGITS"]), Path(os.environ["RIME_MODEL"]), 16, 128, log)) as engine:
+        for text in (*PROMPTS, PROMPTS[1] + "搜索"):
+            if tuple(engine.tokenize(text)) != tokens(tokenizer, text):
+                raise ValueError("模型与 tokenizer 不匹配")
+        yield engine
+
+
 def probability_edges(engine, paths, known):
     """每段前缀只请求一次概率。"""
     queries = defaultdict(set)
@@ -149,7 +155,7 @@ def shared_prefix_size(left, right):
     return sum(1 for _ in itertools.takewhile(lambda pair: pair[0] == pair[1], zip(left, right)))
 
 
-def score_words(engine, tokenizer, db, words):
+def score_words(engine, tokenizer, words):
     pending = sorted(words)
     contexts = [tokens(tokenizer, prompt) for prompt in PROMPTS]
     roots = list(engine.score([(context, [(len(context) - 1, [])]) for context in contexts]))
@@ -174,16 +180,13 @@ def score_words(engine, tokenizer, db, words):
             return sum((known if (ids[:j], ids[j]) in known else edges)[ids[:j], ids[j]]
                        for j in range(common, len(ids)))
 
-        values = []
         for offset, word in enumerate(chunk):
             row = []
             for context, payload in zip(contexts, payloads):
                 sequence = tuple(payload[offset].ids)
                 common = shared_prefix_size(context, sequence)
                 row.append(score(sequence, common) - score(context, common))
-            values.append((word, *row))
-        with db:
-            db.executemany("INSERT INTO words VALUES (?, ?, ?)", values)
+            yield word, *row
         print(f"words {i + len(chunk)}/{len(pending)}", flush=True)
 
 
@@ -222,8 +225,10 @@ def calibrate(scores, anchors, targets, tokenizer):
                    result, 0, math.log1p(max(anchors.values())))))).astype(int), strict=True))
 
 
-def distill(args):
-    tables = {name: (args.raw / name).read_bytes() for name in TABLES}
+def distill(work):
+    if DICT_OUTPUT.exists():
+        raise FileExistsError(DICT_OUTPUT)
+    tables = {name: (Path("raw") / name).read_bytes() for name in TABLES}
     original, anchors, seed = {}, {}, {}
     for name in FROST:
         for _, fields in rows(tables[f"{name}.dict.yaml"].decode("utf-8-sig")):
@@ -237,10 +242,9 @@ def distill(args):
     pending = set()
     for name in EXTENSIONS:
         filename = f"{name}.dict.yaml"
-        if args.seed:
-            for _, fields in rows((args.seed / filename).read_text(encoding="utf-8-sig")):
-                if fields and len(fields) == 3 and fields[2].isdecimal():
-                    seed.setdefault((name, *fields[:2]), int(fields[2]))
+        for _, fields in rows((PUBLISHED_DICTS / filename).read_text(encoding="utf-8-sig")):
+            if fields and len(fields) == 3 and fields[2].isdecimal():
+                seed.setdefault((name, *fields[:2]), int(fields[2]))
         entries = extensions[name] = []
         for line, fields in rows(tables[filename].decode("utf-8-sig")):
             if fields is None:
@@ -256,37 +260,17 @@ def distill(args):
 
     predicted = {}
     if pending:
-        import numpy as np
-        from tokenizers import Tokenizer, __version__ as tokenizer_version
+        from tokenizers import Tokenizer
 
         if len(anchors) < 5:
             raise ValueError("白霜词库缺少有效原频")
-        tokenizer = Tokenizer.from_file(str(args.tokenizer))
-        args.cache.mkdir(parents=True, exist_ok=True)
-        identity = [digest(path) for path in (args.model, args.tokenizer, args.binary, Path(__file__))]
-        key = hashlib.sha256("".join([*identity, tokenizer_version, np.__version__]).encode()).hexdigest()
-        needed = anchors.keys() | pending
-        with sqlite3.connect(args.cache / f"{key}.sqlite3", timeout=60) as cache:
-            cache.execute("PRAGMA locking_mode=EXCLUSIVE")
-            cache.execute("BEGIN EXCLUSIVE")
-            cache.execute("CREATE TABLE IF NOT EXISTS words(word TEXT PRIMARY KEY, first REAL, second REAL)")
-            known = {word: (a, b) for word, a, b in cache.execute("SELECT * FROM words") if word in needed}
-            missing = needed - known.keys()
-            if missing:
-                backend = Logits(args.binary, args.model, 16, 128, args.cache / f"{key}.log")
-                try:
-                    for prompt in (*PROMPTS, PROMPTS[1] + "搜索"):
-                        if tuple(backend.tokenize(prompt)) != tokens(tokenizer, prompt):
-                            raise ValueError("模型与 tokenizer 不匹配")
-                    score_words(backend, tokenizer, cache, missing)
-                finally:
-                    backend.close()
-                known.update((word, (a, b)) for word, a, b in cache.execute("SELECT * FROM words")
-                             if word in missing)
-        predicted = calibrate(known, anchors, pending, tokenizer)
+        tokenizer = Tokenizer.from_file(os.environ["RIME_TOKENIZER"])
+        with checked_logits(tokenizer, work / "logits.log") as backend:
+            scores = {word: (a, b) for word, a, b in score_words(backend, tokenizer, anchors.keys() | pending)}
+        predicted = calibrate(scores, anchors, pending, tokenizer)
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+    RESULT.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=RESULT) as temp:
         stage = Path(temp) / "cn_dicts"
         stage.mkdir()
         for name in FROST:
@@ -302,21 +286,10 @@ def distill(args):
                         if weight is None:
                             weight = predicted[word]
                         stream.write(f"{word}\t{code}\t{weight}\n")
-        stage.rename(args.output)
+        stage.rename(DICT_OUTPUT)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("raw", "model", "tokenizer", "binary", "output"):
-        parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--seed", type=Path, help="复用上次的扩展词频")
-    parser.add_argument("--cache", type=Path, help="指定可复用的概率缓存目录，默认用临时目录")
-    args = parser.parse_args()
-    if args.output.exists():
-        parser.error("--output 必须是新目录")
-    if args.cache is not None:
-        distill(args)
-    else:
-        with tempfile.TemporaryDirectory(prefix="rime-distill-") as directory:
-            args.cache = Path(directory)
-            distill(args)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    with tempfile.TemporaryDirectory(prefix="rime-distill.") as directory:
+        distill(Path(directory))

@@ -3,11 +3,10 @@
 ## 特性
 
 - **传承经典**：基于拼音输入方案 `luna_pinyin` 构建；
-- **优质词库**：精选 [白霜拼音](https://github.com/gaboolic/rime-frost) 与 [fcitx5-pinyin-zhwiki](https://github.com/felixonmars/fcitx5-pinyin-zhwiki) 的核心词库；
+- **优质词库**：保留 [白霜拼音](https://github.com/gaboolic/rime-frost) 的原始词频，并通过 [自定词库](https://github.com/qvshuo/rime-luna-pinyin-custom-dict) 补充中文维基、网络流行新词和原神词汇。这些扩展词库的词频根据 Qwen 3.8 27B 的输出概率估算；
 - **英文输入**：集成 [雾凇拼音](https://github.com/iDvel/rime-ice) 的 `melt_eng`，支持中英混输；
 - **日文扩展**：集成 [rime-japanese](https://github.com/gkovacs/rime-japanese)，支持日文输入；
-- **自定词库**：引入 [rime-luna-pinyin-custom-dict](https://github.com/qvshuo/rime-luna-pinyin-custom-dict)，补充搜狗网络热门新词与原神词库；
-- **语言模型**：使用 Qwen 蒸馏的 `enhanced.gram` 优化中文候选排序。白霜词库保留原频，维基、网络流行新词和原神词库使用 Qwen 词频。
+- **语言模型**：使用 Qwen 蒸馏的 `enhanced.gram` 优化中文候选排序。
 
 ## 使用
 
