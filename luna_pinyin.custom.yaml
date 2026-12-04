@@ -69,11 +69,11 @@ patch:
 
   # 语言模型
   grammar:
-    language: lm_sc
-    non_collocation_penalty: -4
+    language: enhanced
+    non_collocation_penalty: -2
     collocation_max_length: 5
     collocation_min_length: 2
-    collocation_penalty: -14
+    collocation_penalty: -12
   translator/contextual_suggestions: true
-  translator/max_homophones: 4
+  translator/max_homophones: 7
   translator/max_homographs: 2
