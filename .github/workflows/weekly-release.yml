@@ -1,8 +1,6 @@
-name: Weekly Rime release
+name: Release Rime configuration
 
 on:
-  schedule:
-    - cron: '0 1 * * 5'
   workflow_dispatch:
 
 permissions:
