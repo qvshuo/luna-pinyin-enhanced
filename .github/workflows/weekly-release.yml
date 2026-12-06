@@ -52,7 +52,7 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft \
               --title "$tag" \
-              --notes '下载安装包 `luna-pinyin-enhanced.zip`，解压后将方案文件复制到 Rime 用户文件夹并重新部署。'
+              --notes '下载并解压方案压缩包 `luna-pinyin-enhanced.zip`，将方案文件复制到 Rime 用户目录，覆盖同名文件后重新部署。'
           fi
           gh release upload "$tag" "$archive" --clobber
           gh release edit "$tag" --draft=false --latest

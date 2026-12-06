@@ -10,7 +10,7 @@
 
 ## 使用
 
-1. 从 [Releases](https://github.com/qvshuo/luna-pinyin-enhanced/releases) 下载最新版安装包并解压；
+1. 从 [Releases](https://github.com/qvshuo/luna-pinyin-enhanced/releases) 下载最新版方案压缩包并解压；
 
 2. 将解压后 `luna-pinyin-enhanced` 文件夹里的方案文件复制到对应平台的 Rime 用户目录，覆盖同名文件后重新部署。
 
