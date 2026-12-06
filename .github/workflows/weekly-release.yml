@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -42,7 +43,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="weekly-$GITHUB_RUN_NUMBER"
+          created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          version_date=$(TZ=Asia/Shanghai date --date="$created_at" +%Y.%m.%d)
+          tag="v$version_date"
           archive="$RUNNER_TEMP/luna-pinyin-enhanced.zip"
           if state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
             if [[ "$state" == false ]]; then
@@ -50,7 +53,7 @@ jobs:
             fi
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft \
-              --title "每周发布 $(date -u +%F)" \
+              --title "$tag" \
               --notes '下载安装包 `luna-pinyin-enhanced.zip`，解压后将方案文件复制到 Rime 用户文件夹并重新部署。'
           fi
           gh release upload "$tag" "$archive" --clobber
