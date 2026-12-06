@@ -11,7 +11,6 @@ import itertools
 import math
 import os
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 
@@ -248,7 +247,8 @@ def distill():
                 entries.append(line)
                 continue
             word, code = fields[:2]
-            if name == "zhwiktionary" and re.match(r"^m(?:\s|$)", code):
+            # 保留 m 作为拼音简码，避免词库将它注册为完整音节。
+            if name in ("zhwiki", "zhwiktionary") and "m" in code.split():
                 continue
             weight = original.get((word, code))
             entries.append((word, code, weight))
