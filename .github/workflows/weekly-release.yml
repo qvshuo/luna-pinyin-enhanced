@@ -1,0 +1,57 @@
+name: Weekly Rime release
+
+on:
+  schedule:
+    - cron: '0 1 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    container: quay.io/fedora/fedora:latest
+    steps:
+      - name: Install release tools
+        shell: bash
+        run: |
+          dnf -y --refresh install git dnf5-plugins
+          dnf config-manager addrepo --from-repofile=https://cli.github.com/packages/rpm/gh-cli.repo
+          dnf -y --refresh install gh
+          cat /etc/fedora-release
+          git --version
+          gh --version
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Package the Rime configuration
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git archive --format=zip --prefix=luna-pinyin-enhanced/ \
+            --output="$RUNNER_TEMP/luna-pinyin-enhanced.zip" "$GITHUB_SHA" -- . \
+            ':(exclude)tools' ':(exclude)README.md' ':(exclude).github' \
+            ':(exclude,glob)**/.git*'
+
+      - name: Publish the ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="weekly-$GITHUB_RUN_NUMBER"
+          archive="$RUNNER_TEMP/luna-pinyin-enhanced.zip"
+          if state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$state" == false ]]; then
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+              --title "每周发布 $(date -u +%F)" \
+              --notes '下载安装包 `luna-pinyin-enhanced.zip`，解压后将方案文件复制到 Rime 用户文件夹并重新部署。'
+          fi
+          gh release upload "$tag" "$archive" --clobber
+          gh release edit "$tag" --draft=false --latest
