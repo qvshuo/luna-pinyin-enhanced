@@ -3,11 +3,10 @@
 ## 特性
 
 - **传承经典**：以朙月拼音 `luna_pinyin` 为基础；
-- **优质词库**：整合 [白霜拼音](https://github.com/gaboolic/rime-frost) 和 [中文维基词库](https://github.com/felixonmars/fcitx5-pinyin-zhwiki)，并通过 [自定词库](https://github.com/qvshuo/rime-luna-pinyin-custom-dict) 补充网络流行新词和原神词汇；
-- **英文输入**：集成 [雾凇拼音](https://github.com/iDvel/rime-ice) 的 `melt_eng`，支持中英混输；
-- **日文扩展**：集成 [rime-japanese](https://github.com/gkovacs/rime-japanese)，支持日文输入；
-- **日期时间**：输入 `vrq`、`vsj`、`vxq` 选择当前日期、时间和星期；
-- **语言模型**：使用从 Qwen 3.8 27B 蒸馏得到的语法模型 `enhanced.gram` 优化中文候选排序。
+- **优质词库**：整合 [白霜拼音](https://github.com/gaboolic/rime-frost) 和 [中文维基词库](https://github.com/felixonmars/fcitx5-pinyin-zhwiki)，并通过 [自定词库](https://github.com/qvshuo/rime-luna-pinyin-custom-dict) 补充网络流行新词和原神词汇，中文维基等词库根据 Qwen 3.8 27B 的词条评分，以白霜原频为基准校准词频；
+- **语言模型**：使用同样从 Qwen 模型蒸馏得到的语法模型 `enhanced.gram` 优化中文候选排序；
+- **英日扩展**：集成 [雾凇拼音](https://github.com/iDvel/rime-ice) 的 `melt_eng`，支持中英混输，并集成 [rime-japanese](https://github.com/gkovacs/rime-japanese)，支持日文输入；
+- **日期时间**：输入 `vrq`、`vsj`、`vxq` 选择当前日期、时间和星期。
 
 ## 使用
 
@@ -19,6 +18,6 @@
    - **小狼毫 Weasel (Windows)**：`%APPDATA%\Rime`
    - **中州韻 ibus-rime (Linux)**：`~/.config/ibus/rime`
 
-## 致谢
+## 补充
 
-中文词频校准和语法模型蒸馏参考了 [rime-qwen-freq](https://github.com/mizorewww/rime-qwen-freq) 的思路，详见[构建说明](tools/README.md)。
+词频校准和语法模型的构建方法见[构建说明](tools/README.md)。
