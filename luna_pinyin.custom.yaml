@@ -3,8 +3,19 @@
 
 patch:
   schema/dependencies/@next: melt_eng
-  engine/translators/@next: table_translator@melt_eng
+  engine/translators/+:
+    - table_translator@melt_eng
+    - lua_translator@*date_translator
   engine/filters/@next: lua_filter@*reduce_english_filter
+
+  date_translator:
+    date: vrq       # 日期： 2022-11-29
+    time: vsj       # 时间： 18:13
+    week: vxq       # 星期： 星期二
+    datetime: vdt   # ISO 8601： 2022-11-29T18:13:11+08:00
+    timestamp: vts  # 时间戳： 1669716794
+    datezh: vrqzh   # 中文日期： 二〇二六年二月二十五日 | 二零二六年二月二十五日
+    dateen: vrqen   # 英文日期： 英式 8 March 2026 | 美式 March 8, 2026
 
   reduce_english_filter:
     mode: all

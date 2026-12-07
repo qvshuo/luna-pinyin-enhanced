@@ -49,7 +49,7 @@ jobs:
         working-directory: target
         run: |
           frost_files=(cn_dicts/{8105,41448,base}.dict.yaml)
-          ice_files=(melt_eng.{dict,schema}.yaml en_dicts/{en,en_ext}.dict.yaml lua/reduce_english_filter.lua)
+          ice_files=(melt_eng.{dict,schema}.yaml en_dicts/{en,en_ext}.dict.yaml lua/{reduce_english_filter,date_translator,convert_ar_num_to_zh}.lua)
           japanese_files=(japanese.schema.yaml japanese.dict.yaml japanese.{jmdict,kana,mozc}.dict.yaml)
 
           for file in "${frost_files[@]}"; do
